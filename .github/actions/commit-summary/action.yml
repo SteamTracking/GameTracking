@@ -70,10 +70,13 @@ runs:
             role() { printf '%s\n\n%s\n\n%s\n' "$(cat "$GITHUB_ACTION_PATH/common.md")" "$(cat "$GITHUB_ACTION_PATH/$1.md")" "$run"; }
 
             role orchestrator > "$RUNNER_TEMP/commit_summary_prompt.md"
+            role worker > "$RUNNER_TEMP/commit_summary_worker.md"
+            role writer > "$RUNNER_TEMP/commit_summary_writer.md"
 
+            # Read the prompts from files, as arguments they exceed the Windows command line limit
             jq -n \
-              --arg worker "$(role worker)" \
-              --arg writer "$(role writer)" \
+              --rawfile worker "$RUNNER_TEMP/commit_summary_worker.md" \
+              --rawfile writer "$RUNNER_TEMP/commit_summary_writer.md" \
               --arg worker_model "${{ inputs.worker-model }}" \
               '{
                 worker: {description: "Reads one area of a GameTracking commit diff completely and writes notes with findings and evidence", prompt: $worker, model: $worker_model},
