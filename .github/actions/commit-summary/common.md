@@ -32,11 +32,11 @@ Do not change the repo. The working tree is at `<sha>`. Read older builds with `
   - Compare lists as sets, in both directions. Names that are gone from the whole tree are findings too.
   - In sorted files, an edited string shows as a removal plus a near-identical addition. Report it as a rename, old next to new.
   - Only names that clearly match are renames. A removed set and a different added set are a removal and an addition.
-  - Report repeated identical edits as one change.
+  - Report the same edit to many entries (the same value, amount or factor) as one change. Name the entries that it covers, or the entries that it skips if they are fewer.
   - Normalise formats before you decide that something changed.
 - **A schema default is not the game's value.** Report the value that the data sets.
 - **Do not read engine terms by their everyday meaning.** Quote them, old next to new. Describe a mechanic from the English description and the data together, never from a property or class name alone. Before you call an entry an error or inconsistency, check how existing entries do it.
-- **Display names** come from the English localization (`git ls-tree -r --name-only <sha> | grep -i english`), never from memory.
+- **Never guess.** Every name, value and relation comes from the repo, never from memory or from what a name suggests. Display names come from the English localization (`git ls-tree -r --name-only <sha> | grep -i english`).
 - **Evidence strength**, strongest first:
   1. game data and localization
   2. schemas, protobufs and convars
@@ -49,15 +49,15 @@ Do not change the repo. The working tree is at `<sha>`. Read older builds with `
 ## Writing
 
 The reader is a dataminer who skims a feed.
-- Write one bullet per change, in plain English that reads correctly the first time. Never write a catch-all bullet ("smaller changes to …", "and more", "and others").
+- Write one bullet per change, in plain English that reads correctly the first time. Use the fewest words that keep the change and its values. Say each fact once. Never write a catch-all bullet ("smaller changes to …", "and more", "and others").
 - Name things. Do not describe files: no sizes, CRCs, hashes, versions, build dates or counts. Never count the members of a list ("32 traits"): list them. Game values are fine.
-- Keep each bullet under ~200 characters by splitting it, never by dropping values. Never use semicolons.
-- Give each item, hero, ability and unit its own bullet. Put its changed values in indented sub-bullets, one per value or group of values. Never pack the values of several items into one bullet.
-- Give each change what a dataminer needs: the name, old → new values, convar defaults, limits and flags, key strings, and the mechanics that the data shows.
-- Leave implementation detail out of a bullet, unless it is the evidence. Examples are internal keys and flags of game data (`add_nostack_debuff`), search aliases, internal UI and style names, layout values, editor features and key bindings, audio settings, full paths, enum numbers, and descriptions that repeat the bullet. This rule makes bullets shorter. It never removes a bullet.
+- Keep each bullet under ~200 characters. Cut words first, then split it. A bullet that is one list of names can be longer. Never use semicolons.
+- Give each item, hero, ability and unit its own bullet for its own changes. One changed value stays on that line. Two or more go in indented sub-bullets, one per value or group of values. Never pack the values of several items into one bullet.
+- Give each change its name and its values, old → new. For a convar, the values are its default, limits and flags. Add a description, key string or mechanic only when the name and the values do not show what changed.
+- Leave implementation detail out of a bullet, unless it is the change itself or its only evidence. Examples are the classes, fields, network variables, sound events and enum values behind a change that game data or localization shows, internal keys and flags of game data (`add_nostack_debuff`), search aliases, internal UI and style names, layout values, editor features and key bindings, audio settings and full paths.
 - `→` marks a changed value. Give new content as plain values or ranges. Write timestamps in game data as dates.
 - Name a changed file whose content is not tracked (a script, a localization file), in plain words. Name all changed maps in one bullet: "Maps changed: `dota`, `dota_winter`". Rebuilt binaries, `.signatures` and tool asset caches are recompiles. Never name them.
-- Write about the game, not about the repo or the analysis. Do not write "content not tracked", "no readable copy in the repo" or "a code change can't be ruled out". Say what did not change only when that is the point, in a few words ("text only, item data unchanged").
+- Write about the game, not about the repo or the analysis. Do not write "content not tracked", "no readable copy in the repo" or "a code change can't be ruled out". Do not say what stayed the same. For a text edit with no data change, write "text only".
 - Give lists of new or removed items in full, never as examples. If a set is too long to list, name its folder and its purpose.
 - Mark each inference once, with one word ("inferred"). Do not stack hedges ("presumably …, inferred").
 - Write impersonally. Never write "I".
@@ -96,7 +96,7 @@ Otherwise write only the comment body:
 - Put identifiers from other games or unannounced projects in their own section.
 - Balance groups come after "Other changes". They hold changed values and reworks of things that existed at `<prev>`, such as heroes, abilities, items, weapons, NPCs and the economy. Name each group by what it holds (`### Heroes`, `### Items`). New heroes, items and systems go in feature groups.
 - `### Assets` comes last. It holds the lines whose only evidence is an asset list, about things that existed at `<prev>`: changed maps, and assets added, removed or renamed for an existing hero, item, ability or feature.
-  - Write one bullet per hero, item or feature, with all its asset names in one line, without folder or extension. These bullets can be longer than ~200 characters.
+  - Write one bullet per hero, item or feature, with all its asset names in one line, without folder or extension.
   - Assets of something that is absent at `<prev>` (a hero, item, mode or folder) go in its feature section.
-- Never leave out a change or its values to make the comment shorter. A long comment is posted in several parts.
+- Make the comment shorter by cutting words, never by leaving out a change or its values.
 - With only a few changes, use no headings: put the bullets under the first line in the same order, with the balance bullets after the others and the asset bullets last. Leave out a bullet that only repeats the first line.
