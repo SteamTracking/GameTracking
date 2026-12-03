@@ -1,34 +1,63 @@
-## Game Tracker
+# Game tracking tools
 
-Tracking things, so you don't have to.
+Shared tools and scripts for the game tracker repositories. Game updates run in GitHub Actions through the [reusable workflow](/.github/workflows/gametracking.yml), on Linux or Windows runners.
 
-This repository contains shared tooling and scripts used by the individual game tracking repositories. Game updates are processed entirely via GitHub Actions using a [reusable workflow](/.github/workflows/gametracking.yml).
+## How it works
 
-### How it works
+Each game has its own repository, such as [GameTracking-Dota2](https://github.com/SteamTracking/GameTracking-Dota2) or [GameTracking-CS2](https://github.com/SteamTracking/GameTracking-CS2), with:
 
-Each game has its own repository (e.g. [GameTracking-Dota2](https://github.com/SteamTracking/GameTracking-Dota2), [GameTracking-CS2](https://github.com/SteamTracking/GameTracking-CS2)) which contains:
-- `.github/workflows/update.yml` - workflow that calls the reusable workflow in this repository.
-- `files.json` - a mapping of depot ids and which files to download from them.
-- `update.sh` - the script that runs when the game is updated.
+- `.github/workflows/update.yml`, which calls the reusable workflow
+- `files.json`, which maps depot ids to the files to download from them
+- `update.sh`, which processes the downloaded files
 
-When a game update is detected, the game repository's workflow calls the reusable workflow in this repository, which checks out both repos, builds the tools, downloads the relevant game files using [SteamFileDownloader](https://github.com/SteamTracking/SteamFileDownloader) based on the game's `files.json`, and runs the game's `update.sh`.
+On a game update, the reusable workflow:
 
-SteamFileDownloader is a lightweight depot downloader that downloads files normally, but for entries inside VPKs (`<path>_dir.vpk:<entry>` in `files.json`) it only downloads the chunks that hold them.
+1. Checks out this repository and the game repository.
+2. Downloads the pre-built tools.
+3. Downloads the files in `files.json` with [SteamFileDownloader](https://github.com/SteamTracking/SteamFileDownloader). For VPK entries (`<path>_dir.vpk:<entry>`), it downloads only the chunks that hold them.
+4. Runs `update.sh`, which commits and pushes the result.
+5. Starts a sync of [Protobufs](https://github.com/SteamTracking/Protobufs), if the workflow runs on the default branch.
+6. Pushes schemas to SchemaExplorer and notifies Source2Wiki, if the game enables them and the commit is new.
 
-### Tools
+## Workflow inputs
 
-Built by [`tools/build.sh`](/tools/build.sh). When a commit is pushed to this repository, CI builds the tools and uploads them to GitHub Releases. Game repositories download the pre-built tools from there.
+- `appid`: the Steam app to track. Required.
+- `branch`: the Steam branch, `public` by default.
+- `run-on-windows`: run on a Windows runner instead of Linux.
+- `save-manifest`: save the depot manifests in `manifests/`, on by default.
+- `reset-gametracking`: delete every folder of the game repository except `.git`, `.github` and `node_modules` before downloading.
+- `dumpsource2-schema-json`: the folder name for DumpSource2 schemas in [SchemaExplorer](https://github.com/ValveResourceFormat/SchemaExplorer). Empty skips the push.
+- `dispatch-source2wiki`: notify [Source2Wiki](https://github.com/Source2Wiki/Source2Wiki) of the update.
 
-Some tools live directly in this repo, others are included as submodules. Tools do not self-update. When a submodule tool is modified, its reference in this repository must be updated manually by running `git submodule update --remote` and pushing the result.
+## Secrets
 
-### Manually re-running a game update
+Game repositories pass their secrets with `secrets: inherit`.
 
-Each game repository's update workflow can be triggered manually via [workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) in the GitHub UI. This is useful for re-processing a game update after fixing a tool. Note that the reusable workflow (`gametracking.yml`) in this repository is only called by game repos, it does not run directly here.
+- `STEAM_USERNAME` and `STEAM_PASSWORD`: the Steam login. Required.
+- `STEAMTRACKING_APP_CLIENT_ID` and `STEAMTRACKING_APP_PRIVATE_KEY`: the GitHub App that pushes to SchemaExplorer and starts the Protobufs sync.
+- `DISPATCH_TOKEN_SOURCE2WIKI`: the token that notifies Source2Wiki.
 
-### Shared scripts
+## Adding a game
 
-- [`common.sh`](/common.sh) - common functions for dumping protobufs, processing VPKs, fixing encodings, and creating commits.
-- [`tools/build.sh`](/tools/build.sh) - builds the required tools (available as submodules). Requires .NET, Go, and CMake.
-- [`.github/actions/commit-summary`](/.github/actions/commit-summary) - summarises each new game commit and posts it as a commit comment. It only runs when the `CLAUDE_CODE_OAUTH_TOKEN` secret is set.
+1. Create a `GameTracking-<Game>` repository with `update.yml`, `files.json` and `update.sh`, copied from a game like it.
+2. Add the app to the SteamUpdateDispatcher config.
+3. If the game has protobufs, add its repository to `update.sh` in Protobufs.
 
-Supports both Linux and Windows runners.
+## Tools
+
+[`tools/build.sh`](/tools/build.sh) builds the tools from the submodules, and needs .NET, Go and CMake. Every push to this repository builds the tools and uploads them to GitHub Releases, where game repositories download them.
+
+Submodules do not update themselves. To pick up changes to a submodule tool, run this and push the result:
+
+```sh
+git submodule update --remote
+```
+
+## Scripts
+
+- [`common.sh`](/common.sh): functions for dumping protobufs, processing VPKs, fixing encodings and creating commits.
+- [`.github/actions/commit-summary`](/.github/actions/commit-summary): posts a summary of each new game commit as a commit comment. It runs only when the `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_FEDERATION_RULE_ID` secret is set.
+
+## Re-running an update
+
+Run a game repository's update workflow by [workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow), for example after fixing a tool. The reusable workflow does not run in this repository.
