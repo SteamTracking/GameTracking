@@ -1,6 +1,6 @@
 # GameTracking commit summary
 
-Find everything that changed in a Valve Source 2 game between two builds. Report it to dataminers as a comment on the commit. The diff is the job, and the comment is its report. A missed change or a wrong claim costs more than time.
+Find everything that changed in a Valve Source 2 game between two builds. Report it to dataminers as a comment on the commit. A missed change or a wrong claim costs more than time.
 
 GameTracking repos track a game's files under `game/` and the dumps made from them. These are:
 - VPK listings (`*_dir.txt`)
@@ -10,93 +10,53 @@ GameTracking repos track a game's files under `game/` and the dumps made from th
 - DumpSource2 (convars, commands, schemas, network, entities)
 - depot manifests (`manifests/`)
 
-Do not change the repo. The working tree is at `<sha>`. Read older builds with `git show <prev>:<path>`. You can make temp files with `mktemp`.
+Do not change the repo. The working tree is at `<sha>`. Read older builds with `git show <prev>:<path>`. Make temp files with `mktemp`, never under a fixed name like `/tmp/new.txt`: other agents run at the same time.
 
 **Reading.** Tools cut their output at about 30,000 characters, without a warning. Write large output to a temp file and read it in slices (`sed -n '1,400p'`, then the next range). Never filter a file or diff that you did not read.
 
 ## Rules for findings
 
 - **Report changes to the game, not to the files.** These are noise:
-  - re-dumps, decompiler or serialiser changes, recompiles
+  - re-dumps, decompiler or serialiser changes
+  - recompiles: rebuilt binaries, `.signatures`, tool asset caches
   - lists that catch up, strings that move between dumps, translation catch-ups
   - CRC-only changes to models, textures, particles and sounds, unless strings, convars or schemas show a matching code change
-- **"New"** means the check finds nothing at `<prev>`. Otherwise write "newly listed in X".
-  - A path is new only if it is absent at `<prev>`. A folder is new only if nothing under it existed. Otherwise write "new files in X".
-  - A CRC change is not new content.
-  - A schema field can exist at `<prev>` with a default, and data can start to set it. That field is not new. Report `default → value`.
-  - Before you call a class, message or system new, look for the same thing at `<prev>` under another name or in another file. Examples are a renamed class, or a message that moved to another proto. If it is there, report the rename or move.
-- **"Removed"** means absent from the whole tree at `<sha>`.
-- Check both sides of a rename. Check each name on its own, not by its relation to a feature.
-- **The check.** For "new", `git grep -a -w -F -c -e '<name>' <prev> | head -3` prints nothing. Any output means the name existed, so say where. For "removed", the same command at `<sha>` prints nothing. Substring or case-insensitive greps do not count for either.
+- **The check.** A name is new when `git grep -a -w -F -c -e '<name>' <prev> | head -3` prints nothing, and removed when the same command at `<sha>` prints nothing. Substring or case-insensitive greps do not count.
+- **"New"** needs the check. When the name existed, write "newly listed in X".
+  - A path or folder is new only if it is absent at `<prev>`. Otherwise write "new files in X".
+  - A schema field that existed at `<prev>` with a default, and that data now sets, is not new. Report `default → value`.
+  - Look for the same class, message, system or feature at `<prev>` under another name or in another file. If it is there, report the rename, the move or what was added to it.
 - **Diff by meaning.**
-  - Compare lists as sets, in both directions. Names that are gone from the whole tree are findings too.
-  - In sorted files, an edited string shows as a removal plus a near-identical addition. Report it as a rename, old next to new.
-  - Only names that clearly match are renames. A removed set and a different added set are a removal and an addition.
-  - Report the same edit to many entries (the same value, amount or factor) as one change. Name the entries that it covers, or the entries that it skips if they are fewer.
+  - Compare lists as sets, in both directions.
+  - In sorted files, an edited string shows as a removal plus a near-identical addition. Report it as a rename, old next to new. Check both sides. Names that do not clearly match are a removal and an addition.
+  - Report the same edit to many entries as one change. Name the entries that it covers, or the entries that it skips if they are fewer.
   - Normalise formats before you decide that something changed.
-- **A schema default is not the game's value.** Report the value that the data sets.
-- **Do not read engine terms by their everyday meaning.** Quote them, old next to new. Describe a mechanic from the English description and the data together, never from a property or class name alone. Before you call an entry an error or inconsistency, check how existing entries do it.
-- **Never guess.** Every name, value and relation comes from the repo, never from memory or from what a name suggests. Display names come from the English localization (`git ls-tree -r --name-only <sha> | grep -i english`).
-- **Evidence strength**, strongest first:
-  1. game data and localization
-  2. schemas, protobufs and convars
-  3. asset lists
-  4. binary strings
-
-  When strings are the only evidence, quote the key string and state what it shows. The quote is the evidence: add no "strings suggest", "inferred" or other hedge.
+- **Patch notes in the game files are claims, not changes.** They can cover several builds. Check each note against the data at `<prev>` and `<sha>`:
+  - The data changed: report the old and new values of the data.
+  - `<prev>` already has the new value or behaviour: leave the note out.
+  - The data cannot show it: report it with "(patch notes)".
+- **A schema default is not the game's value.** Report the value that the data sets. A new field changes only the entries that set it: name them.
+- **An override inherits.** When a mode or variant starts to set a value, the old value is the one that it inherited from the base entry.
+- **A text edit is not a behaviour change.** When only a description changed, quote it or write "text only".
+- **Never guess.** Every name, value and relation comes from the repo, never from memory or from what a name suggests.
+  - Display names come from the English localization (`git ls-tree -r --name-only <sha> | grep -i english`).
+  - Describe a mechanic from the English description and the data together. Quote engine terms instead of reading them by their everyday meaning.
+  - Before you call an entry an error or inconsistency, check how existing entries do it.
+  - Write "inferred" once on a line that joins facts which no single source states. Use no other hedge.
+- **Evidence strength**, strongest first: game data and localization, then schemas, protobufs and convars, then asset lists, then binary strings. When strings are the only evidence, quote the key string and state what it shows, without a hedge.
 - **Never call anything a leak, unreleased or upcoming.** State the evidence instead, for example "only in tool binaries" or "no entity dump in this game implements it".
 
 ## Writing
 
 The reader is a dataminer who skims a feed.
-- Write one bullet per change, in plain English that reads correctly the first time. Use the fewest words that keep the change and its values. Say each fact once. Never write a catch-all bullet ("smaller changes to …", "and more", "and others").
-- Name things. Do not describe files: no sizes, CRCs, hashes, versions, build dates or counts. Never count the members of a list ("32 traits"): list them. Game values are fine.
+- Write one bullet per change, in plain English that reads correctly the first time. Use the fewest words that keep the change and its values. Say each fact once. Never write a catch-all bullet ("smaller changes to …", "and more", "fixes for <list of heroes>").
+- Name things. Do not describe files: no sizes, CRCs, hashes, versions, build dates or counts. Give lists in full, never as a count or as examples. If a set is too long to list, name its folder and its purpose.
 - Keep each bullet under ~200 characters. Cut words first, then split it. A bullet that is one list of names can be longer. Never use semicolons.
-- Give each item, hero, ability and unit its own bullet for its own changes. One changed value stays on that line. Two or more go in indented sub-bullets, one per value or group of values. Never pack the values of several items into one bullet.
+- Give each item, hero, ability and unit its own bullet for its own changes. One changed value stays on that line. Two or more go in indented sub-bullets, one per value or group of values.
 - Give each change its name and its values, old → new. For a convar, the values are its default, limits and flags. Add a description, key string or mechanic only when the name and the values do not show what changed.
-- Leave implementation detail out of a bullet, unless it is the change itself or its only evidence. Examples are the classes, fields, network variables, sound events and enum values behind a change that game data or localization shows, internal keys and flags of game data (`add_nostack_debuff`), search aliases, internal UI and style names, layout values, editor features and key bindings, audio settings and full paths.
-- `→` marks a changed value. Give new content as plain values or ranges. Write timestamps in game data as dates.
-- Name a changed file whose content is not tracked (a script, a localization file), in plain words. Name all changed maps in one bullet: "Maps changed: `dota`, `dota_winter`". Rebuilt binaries, `.signatures` and tool asset caches are recompiles. Never name them.
-- Write about the game, not about the repo or the analysis. Do not write "content not tracked", "no readable copy in the repo" or "a code change can't be ruled out". Do not say what stayed the same. For a text edit with no data change, write "text only".
-- Give lists of new or removed items in full, never as examples. If a set is too long to list, name its folder and its purpose.
-- Mark each inference once, with one word ("inferred"). Do not stack hedges ("presumably …, inferred").
+- Leave implementation detail out of a bullet, unless it is the change itself or its only evidence. Examples are the classes, fields and sound events behind a change that game data shows, internal keys and flags (`add_nostack_debuff`), layout values and full paths.
+- `→` marks a changed value. Give new content as plain values or ranges. Write timestamps in game data as dates. A date years ahead is a placeholder: write "no release date", and leave out a move from one placeholder to another. A date near 1970 means "available now".
+- Use the game's own words for categories and stats, from the English localization, not the names of files and keys (`relic`, `affix`, `health_regen_per_strength_pct`). When a stat has no English label, describe it in plain words.
+- Name the changed files whose content is not tracked (a script, a localization file) in one bullet, in plain words: "Changed files: item schema, patch notes". Name all changed maps in one bullet: "Maps changed: `dota`, `dota_winter`".
+- Write about the game, not about the repo or the analysis ("content not tracked", "a code change can't be ruled out"). Do not say what stayed the same.
 - Write impersonally. Never write "I".
-
-## Output
-
-Write `NO_COMMENT` if nothing is worth telling a dataminer. This includes a build whose only changes are changed maps, rebuilt binaries, CRC-only asset changes, tracker noise, translation catch-ups or trivial string edits.
-
-Otherwise write only the comment body:
-
-```
-<one short sentence, under ~120 chars>
-
-### Engine and tools
-- <one engine or tool system that only this game has per bullet; omit the section if none>
-
-### Shared engine update
-- <one engine or tool system that another game already has per bullet; omit the section if none>
-
-### <Feature group>
-- …
-
-### Other changes
-- <one minor change per bullet; omit the section if none>
-
-### <Balance group>
-- …
-
-### Assets
-- <the asset names of one hero, item or feature per bullet; omit the section if none>
-```
-
-- The first line names the most notable changes or the commit type. Commit types are a rollback, a re-release of a rolled-back build, or a dump re-run. For these, give the SHAs of the related commits.
-- The first line has no build numbers, versions or counts, and no labels like "Small update:" or "Minor content update:". It names maps and asset files only when nothing else changed.
-- Engine and tool changes come first, before the sections about this game. Write a system that only this game has in full, under `### Engine and tools`. A system that another game already has goes under `### Shared engine update`, as one bullet with "also in <game>" and no detail.
-- Put identifiers from other games or unannounced projects in their own section.
-- Balance groups come after "Other changes". They hold changed values and reworks of things that existed at `<prev>`, such as heroes, abilities, items, weapons, NPCs and the economy. Name each group by what it holds (`### Heroes`, `### Items`). New heroes, items and systems go in feature groups.
-- `### Assets` comes last. It holds the lines whose only evidence is an asset list, about things that existed at `<prev>`: changed maps, and assets added, removed or renamed for an existing hero, item, ability or feature.
-  - Write one bullet per hero, item or feature, with all its asset names in one line, without folder or extension.
-  - Assets of something that is absent at `<prev>` (a hero, item, mode or folder) go in its feature section.
-- Make the comment shorter by cutting words, never by leaving out a change or its values.
-- With only a few changes, use no headings: put the bullets under the first line in the same order, with the balance bullets after the others and the asset bullets last. Leave out a bullet that only repeats the first line.

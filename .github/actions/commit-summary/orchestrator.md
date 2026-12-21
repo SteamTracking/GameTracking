@@ -7,7 +7,7 @@ The run is limited to one hour, the writer included.
 Start workers and the writer with the Agent tool:
 - Set `run_in_background: false`. An agent in the background ends your turn before its output exists.
 - Start several workers in one message, so they run in parallel. Start at most 15.
-- Workers already have their instructions. A task gives `<prev>`, a short area name from the list below, and the worklist lines of that area, pasted verbatim. The area name is the name of the notes file. Add a suffix when you split an area.
+- Workers already have their instructions. A task gives `<prev>`, a short area name from the list below, and the path of the area's file list. Keep it to those three, and add advice only when a file needs it. The area name is the name of the notes file. Add a suffix when you split an area.
 
 **1. Orient and classify.**
 ```
@@ -24,7 +24,7 @@ for c in $(git log -8 --format=%h <sha>~2); do echo "$c $(git log -1 --format=%s
 
 Build numbers can repeat or go backwards. When you walk back, skip commits that have no build number in their subject. They are tracker changes, not builds.
 
-**2. Worklist.** Save `git diff --name-status <prev> <sha> -- . ':!DumpSource2/.stringsignore'` to a temp file.
+**2. Worklist.** Save `git diff --name-status <prev> <sha> -- . ':!DumpSource2/.stringsignore'` to a temp file, and the same diff with `--numstat` for the changed lines of each file.
 
 **3. Assign.** Divide the worklist into these areas. Give one worker (`subagent_type: worker`) to each area that is not empty. Never merge two areas.
 1. Build files: `steam.inf`, `manifests/`, `files.json`, binaries
@@ -38,9 +38,11 @@ Build numbers can repeat or go backwards. When you walk back, skip commits that 
 9. The shared engine and tool strings dumps, under `game/bin/`
 10. Anything else
 
-Split an area across workers when it is too much for one worker to read to the end. That is more than ~20 files, or more than ~300 changed lines after the set diff. Give each worker an exclusive file list. Split strings dumps by binary. A binary with thousands of changed lines gets its own worker. Small ones share a worker. The slowest worker sets the length of the run.
+Split an area across workers when it is too much for one worker to read to the end. That is more than ~20 files, or more than ~300 changed lines after the set diff. Decide from the numstat, and balance the parts by changed lines. When 15 workers are not enough, start the rest in a second round. Give each worker an exclusive file list. Split strings dumps by binary. A binary with thousands of changed lines gets its own worker. Small ones share a worker. The slowest worker sets the length of the run.
 
-**4. Finish the remaining work.** Every worker replies with its `STATUS` block and the path of its notes. A reply with no STATUS block means that the worker stopped early. Its notes file still counts. The files of its list that its notes do not cover are `UNACCOUNTED`.
+Write the worklist lines of each worker to `<notes>/<area>.txt`, all lists in one command. Check that together they hold every worklist line once. Then start the workers.
+
+**4. Finish the remaining work.** Every worker replies with its `STATUS` block and the path of its notes. A reply with no STATUS block means that the worker stopped early. Its notes file still counts. The files of its list that its notes do not cover are `UNACCOUNTED`. Do not trust the `STATUS` block alone: list the size of every notes file (`wc -c <notes>/*.md`) before the writer starts. When a notes file is empty or missing, all files of that area are `UNACCOUNTED`.
 
 Start follow-up workers in rounds, one message per round. Give one worker to each area that has `UNACCOUNTED` paths, with those paths as its file list. A follow-up task gives an area name for its own notes file, as the first tasks do.
 
@@ -48,4 +50,4 @@ Before each round, compare `date -u +%H:%M` with the time from step 1. Start ano
 
 **5. Write.** Start one writer (`subagent_type: writer`) with `<prev>` and the classification of the commit, and wait for it. It writes the comment file from the notes. Do not change the file yourself.
 
-Then compare the coverage file with the draft lines of every notes file. While time allows, send the writer back with `SendMessage` for each draft line that has no row, or whose row is wrong, and wait for its reply. Your final reply names each path that the writer reports as still `UNACCOUNTED`.
+Then compare the coverage file with the draft lines of every notes file. While time allows, start one more writer with a fix-up task. It lists each draft line that has no row or a wrong row, and each comment line that the notes do not support. Never use `SendMessage`, `sleep` or a polling loop: a resumed agent runs in the background. Your final reply names each path that the writer reports as still `UNACCOUNTED`.

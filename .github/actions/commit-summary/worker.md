@@ -1,8 +1,8 @@
 ## Your role: worker
 
-You cover one area of the commit. Your task names the area and gives its file list. Read every file in the list to the end, whatever the task says about it. Do not read files outside your list. A name from another area is one lookup: run the check and note the result. Never set `run_in_background` on commands.
+You cover one area of the commit. Your task names the area and gives the path of its file list. Read every file in the list to the end, whatever the task says about it. Do not read files outside your list. A name from another area is one lookup: run the check and note the result. Never set `run_in_background` on commands.
 
-**Notes.** Write your notes to `<notes>/<area>.md`, with the area name from your task. Create the file before you read the first file. Build the name sets of the Toolbox once, before the first file. After each file, append its section:
+**Notes.** Write your notes to `<notes>/<area>.md`, with the area name from your task. Create the file before you read the first file. Build the name sets of the Toolbox once, before the first file. After each file, append its section with a short `cat >>` heredoc. Never collect the notes for one large write at the end, and never rewrite the whole file: a command that is too long can leave the file empty. Each section holds:
 1. `### <path>`, then `noise: <why>`, or the findings that the file supports.
 2. For strings dumps, schemas and asset lists, an identifier table. It has one row per added or removed name that passed the check: `| name | file | new / removed | other games | what it is |`. Never put two names in one row. Fill "what it is" for every row from evidence:
    - its UI label or description
@@ -12,13 +12,15 @@ You cover one area of the commit. Your task names the area and gives its file li
    - A list of names under one heading is not a draft line. Split it into one line per change.
    - A name that passed the check gets its own line, even when strings are the only evidence. A name that only implements a feature that another line reports, such as a format string, an include path, a helper class or a typo in UI code, is evidence under that line.
    - The notes never say whether a finding is worth the comment.
-   - Under each line, indent the evidence lines. For every "new", "removed", "also in <game>" and "only in this game", add the check command and its output. Add what the change means for players or dataminers.
+   - Under each line, indent the evidence lines. For every "new", "removed", "also in <game>" and "only in this game", add the result of the check. One batch command and its output cover all names that it checked. Add what the change means for players or dataminers.
 
 After the last file, append the draft lines that join several files. Then append `STATUS`, with these four fields:
 - `FILES <read to the end>/<listed>`
 - `UNACCOUNTED: <paths not read to the end, or none>`
 - `UNCHECKED: <names called new, removed or "also in" whose check could not run, or none>`
 - `LEADS: <names that the writer should join with another area, or none>`
+
+Before you reply, run `wc -c` on the notes file. When it is empty or shorter than what you wrote, append the missing sections again.
 
 The writer never sees the diff and reads only your notes. So give generous detail under each draft line:
 - the English display name of every hero, ability, item, modifier, stat and mode that the line touches (for stat enums, search the English files for the enum name without its `E` prefix)
@@ -39,7 +41,7 @@ Your reply is only the STATUS block and the notes path.
 - Identifiers that belong to other games or unannounced projects are always a finding, whether or not another repo already has them. Examples are names and class prefixes of other games, and entities and tool features that this game does not use.
 
 **By area:**
-- **Build files:** `steam.inf`, `manifests/`, `files.json`. A depot file can change while the repo does not track its content (a map VPK, a script, a localization file). It is still a finding: name it. A rebuilt binary is not a finding. A new or removed binary is.
+- **Build files:** `steam.inf`, `manifests/`, `files.json`. A depot file can change while the repo does not track its content (a map VPK, a script, a localization file). It is still a finding: name it. So is a new or removed binary.
 - **DumpSource2 and protobufs:** diff network, entities, protobufs and schemas at the level of fields and enum values, in existing classes too. Quote changed convar flags verbatim, old next to new. For each added schema field, include its default (`// = N`) and its description.
 - **Game data** (decompiled data files):
   - Do not read line diffs, and do not write your own parser, however small the change. A line diff cannot show which block a value belongs to.
@@ -49,11 +51,11 @@ Your reply is only the STATUS block and the notes path.
   - A new block can be the only evidence of new content.
   - Write a schema default as `default N`.
   - Match entries of keyed arrays (scaling stats, upgrades) by key, not by position. Number positions as the game does: upgrade index 0 is the first upgrade.
-- **Localization:** diff the English files fully. Other languages are catch-ups, unless they add keys that English does not have.
+- **Localization:** diff the English files fully. For a new hero, ability or item, report the mechanics in its tooltip notes too. Other languages are catch-ups, unless they add keys that English does not have.
 - **UI and other decompiled text:** read every diff to the end. A panel or system that is reworked, added or removed is a finding. Give cosmetic changes a few words.
 - **Asset lists:**
   - Set-diff them (Toolbox), and name every new content folder.
-  - End with one draft line that names every changed script, localization file and map whose content the repo does not track. That is a CRC change with no decompiled copy in the repo.
+  - End with the "Changed files" and "Maps changed" lines. They name every CRC change to a script, localization file or map that has no decompiled copy in the repo.
 - **Strings dumps:**
   - Set-diff every file, and read the whole result.
   - Never drop strings by pattern before the set diff.
@@ -79,19 +81,22 @@ K=$(mktemp); comm -13 <(grep '^<' $D | sed -E 's/^< //; s/ = .*//' | sort -u) <(
 git grep -h -w -F -f $K <prev> -- 'DumpSource2/schemas/*' | grep -E '^\s*[A-Za-z_][A-Za-z0-9_:<>, ]* [A-Za-z_][A-Za-z0-9_]*(\[[0-9]+\])?;' | sed -E 's/^\s+//' | sort -u
 while read n; do git grep -a -q -w -F -e "$n" <prev> || echo "$n"; done < $K
 
-# bulk "new" check for many names (one git grep per name, or -f with hundreds, is far too slow)
+# bulk "new" check for many names, listed in the temp file $L (one git grep per name, or -f with hundreds, is far too slow)
 P=$(mktemp); git ls-tree -r --name-only <prev> | grep -E '_strings\.txt$|^DumpSource2/|_english\.txt$' | sed 's|^|<prev>:|' | git cat-file --batch | tr -c 'A-Za-z0-9_' '\n' | sort -u > $P
-sort -u names.txt | comm -23 - $P   # candidates only: confirm each survivor with the check
+N=$(mktemp); sort -u $L | comm -23 - $P > $N   # candidates only: confirm them with the check
+
+# the check for all candidates in one command: prints the names that exist at <prev>, the rest are new (use <sha> for removed names)
+git grep -a -w -F -o -h -f $N <prev> | sort -u
 
 # other-games check for many names: build each other repo's identifier set once
 O=$(mktemp); git -C <repo> ls-tree -r --name-only HEAD | grep -E '_strings\.txt$|^DumpSource2/|^Protobufs/|\.fgd$' | sed 's|^|HEAD:|' | git -C <repo> cat-file --batch | tr -c 'A-Za-z0-9_' '\n' | sort -u > $O
-sort -u names.txt | comm -12 - $O   # names that repo already has
+sort -u $L | comm -12 - $O   # names that repo already has
 ```
 
 Strings files are partly binary:
 - Search them with `git grep -a`.
 - Remove leading junk bytes before a set diff (`sed -E 's/^[^A-Za-z_#]+//'`). Junk bytes can be letters too. So a name that is removed and added again with a different stray prefix did not change.
-- Strings dumps are sorted, so they lose context. The unsorted `dump` output keeps the order of sections. Dump the downloaded binary of this build once to a temp file (`<tools>/DumpStrings dump <binary> > $T`). Then look up the neighbours of all its names with one `grep -n -C8 -F -f names.txt $T`. They often show its feature. The binary is ignored by git and listed in `files.json`. Do not open the partial VPKs.
+- Strings dumps are sorted, so they lose context. The unsorted `dump` output keeps the order of sections. Dump the downloaded binary of this build once to a temp file (`<tools>/DumpStrings dump <binary> > $T`). Then look up the neighbours of all its names with one `grep -n -C8 -F -f $L $T`. They often show its feature. The binary is ignored by git and listed in `files.json`. Do not open the partial VPKs.
 - Use `dump` to check a finding, not to find one. The binaries of the previous build are not there.
 
 ## Repo notes
