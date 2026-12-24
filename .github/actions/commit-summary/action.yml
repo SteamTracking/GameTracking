@@ -54,6 +54,7 @@ runs:
             tools=$workspace/tools/exe
             notes=$(norm "$RUNNER_TEMP")/commit_summary_notes
             out=$workspace/commit_summary.md
+            code=$(norm "$RUNNER_TEMP")/code_diff
 
             run=$(
               echo '## This run'
@@ -63,6 +64,12 @@ runs:
               echo "- \`<tools>\` is \`$tools\`."
               echo "- \`<notes>\` is \`$notes\`."
               echo "- The comment body (or \`NO_COMMENT\`) goes to \`$out\`, this exact absolute path, and only the writer writes it. Apart from that file, notes and temp files from \`mktemp\`, nobody writes anything. Only that file is posted, not the final reply."
+              if [[ -d "$code/game" ]]; then
+                echo "- \`<reports>\` is \`$code\`. It holds the code diff reports, from the parent commit's build to this one, each at the path of its DLL (\`<reports>/game/….txt\`). A DLL without a report has no code changes, or its diff failed. Ignore the reports when \`<prev>\` is another commit."
+              fi
+              if [[ -d "$code/old" ]]; then
+                echo "- \`<old>\` is \`$code/old\`. It holds the parent commit's versions of the changed DLLs, each at \`<old>/*/*/<path of the DLL>\`."
+              fi
             )
 
             mkdir -p "$notes"

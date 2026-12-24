@@ -18,6 +18,7 @@ On a game update, the reusable workflow:
 4. Runs `update.sh`, which commits and pushes the result.
 5. Starts a sync of [Protobufs](https://github.com/SteamTracking/Protobufs), if the workflow runs on the default branch.
 6. Pushes schemas to SchemaExplorer and notifies Source2Wiki, if the game enables them and the commit is new.
+7. Diffs the code of changed DLLs against the previous build, and summarizes the commit, if commit summaries are enabled and the commit is new.
 
 ## Workflow inputs
 
@@ -56,6 +57,7 @@ git submodule update --remote
 ## Scripts
 
 - [`common.sh`](/common.sh): functions for dumping protobufs, processing VPKs, fixing encodings and creating commits.
+- [`tools/diff_code.sh`](/tools/diff_code.sh): downloads the previous build of the changed DLLs and writes a code diff report for each, with DumpStrings.
 - [`.github/actions/commit-summary`](/.github/actions/commit-summary): posts a summary of each new game commit as a commit comment. It runs only when the `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_FEDERATION_RULE_ID` secret is set.
 
 ## Re-running an update

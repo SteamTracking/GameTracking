@@ -19,7 +19,7 @@ Do not change the repo. The working tree is at `<sha>`. Read older builds with `
 - **Report changes to the game, not to the files.** These are noise:
   - re-dumps, decompiler or serialiser changes
   - recompiles: rebuilt binaries, `.signatures`, tool asset caches
-  - lists that catch up, strings that move between dumps, translation catch-ups
+  - lists that catch up, strings that move between dumps, translation catch-ups, source line numbers and build times in strings
   - CRC-only changes to models, textures, particles and sounds, unless strings, convars or schemas show a matching code change
 - **The check.** A name is new when `git grep -a -w -F -c -e '<name>' <prev> | head -3` prints nothing, and removed when the same command at `<sha>` prints nothing. Substring or case-insensitive greps do not count.
 - **"New"** needs the check. When the name existed, write "newly listed in X".
@@ -43,7 +43,7 @@ Do not change the repo. The working tree is at `<sha>`. Read older builds with `
   - Describe a mechanic from the English description and the data together. Quote engine terms instead of reading them by their everyday meaning.
   - Before you call an entry an error or inconsistency, check how existing entries do it.
   - Write "inferred" once on a line that joins facts which no single source states. Use no other hedge.
-- **Evidence strength**, strongest first: game data and localization, then schemas, protobufs and convars, then asset lists, then binary strings. When strings are the only evidence, quote the key string and state what it shows, without a hedge.
+- **Evidence strength**, strongest first: game data and localization, then schemas, protobufs, convars and trusted code changes with clear behaviour, then asset lists, then binary strings and all other code changes. When strings are the only evidence, quote the key string and state what it shows, without a hedge.
 - **Never call anything a leak, unreleased or upcoming.** State the evidence instead, for example "only in tool binaries" or "no entity dump in this game implements it".
 
 ## Writing

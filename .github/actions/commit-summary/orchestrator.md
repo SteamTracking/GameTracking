@@ -34,13 +34,25 @@ Build numbers can repeat or go backwards. When you walk back, skip commits that 
 5. Localization
 6. UI and other decompiled text
 7. Asset lists
-8. The game's own strings dumps, under `game/<mod>/`
-9. The shared engine and tool strings dumps, under `game/bin/`
+8. The game's own strings dumps and code diff reports, under `game/<mod>/`
+9. The shared engine and tool strings dumps and code diff reports, under `game/bin/`
 10. Anything else
 
+The code diff reports belong to the worklist (`find <reports> -name '*.txt' -printf '%s %p\n'`). A report goes to the worker of its DLL's strings dump, also when that dump did not change. It gets its own worker only when both are too much for one.
 Split an area across workers when it is too much for one worker to read to the end. That is more than ~20 files, or more than ~300 changed lines after the set diff. Decide from the numstat, and balance the parts by changed lines. When 15 workers are not enough, start the rest in a second round. Give each worker an exclusive file list. Split strings dumps by binary. A binary with thousands of changed lines gets its own worker. Small ones share a worker. The slowest worker sets the length of the run.
 
-Write the worklist lines of each worker to `<notes>/<area>.txt`, all lists in one command. Check that together they hold every worklist line once. Then start the workers.
+Split a code diff report over ~200 KB into line ranges. This command prints them, without the immediates section:
+```
+awk -v size=200000 '/^## only immediates/ { exit } /^### / && bytes > size { print FILENAME, start "-" NR - 1; start = NR; bytes = 0 } { if (!start) start = 1; bytes += length($0) + 1 } END { print FILENAME, start "-" NR }' <report>
+```
+Assign at most ~20 ranges in a run: first the first range of every report, those under `game/bin/` before the others, then the second ranges, and so on. The other ranges only serve lookups. The list of a worker holds the path and the range.
+
+When a report under `game/<mod>/` has more ranges than you can assign, first extract its named functions that do not mention the game's own content. They show engine changes and code of other projects. Assign the ranges of the extract before the ranges of that report:
+```
+awk -v RS= -v own='<regex of the prefixes of the game, like CDOTA|dota_>' '/^## only immediates/ { exit } /^## / || (/::vf|\nstrings: / && $0 !~ own) { print $0 "\n" }' <report> > <notes>/<dll>_shared.txt
+```
+
+Write the worklist lines, reports and ranges of each worker to `<notes>/<area>.txt`, all lists in one command. Check that together they hold every line, report and assigned range once. Then start the workers.
 
 **4. Finish the remaining work.** Every worker replies with its `STATUS` block and the path of its notes. A reply with no STATUS block means that the worker stopped early. Its notes file still counts. The files of its list that its notes do not cover are `UNACCOUNTED`. Do not trust the `STATUS` block alone: list the size of every notes file (`wc -c <notes>/*.md`) before the writer starts. When a notes file is empty or missing, all files of that area are `UNACCOUNTED`.
 

@@ -18,7 +18,7 @@ After the last file, append the draft lines that join several files. Then append
 - `FILES <read to the end>/<listed>`
 - `UNACCOUNTED: <paths not read to the end, or none>`
 - `UNCHECKED: <names called new, removed or "also in" whose check could not run, or none>`
-- `LEADS: <names that the writer should join with another area, or none>`
+- `LEADS: <names and code changes that the writer should join with another area, or none>`
 
 Before you reply, run `wc -c` on the notes file. When it is empty or shorter than what you wrote, append the missing sections again.
 
@@ -60,6 +60,18 @@ Your reply is only the STATUS block and the notes path.
   - Set-diff every file, and read the whole result.
   - Never drop strings by pattern before the set diff.
   - MSVC type names (`.?AV<Class>@@`, `.?AU<Struct>@@`) are class names. Unwrap them. Do not discard them as mangled names.
+- **Code diff reports** (changed functions of a DLL):
+  - For a new or removed string, and for a class with changed schema fields, look up the functions that name it (Toolbox). Use them as its evidence, with their class or string and `trusted` or `guessed`.
+  - The same change in several DLLs is one change in a shared library. Report it once.
+  - Read the `.rdata` constants first, then `## changed` (trusted pairs before guessed ones), added and removed. In the immediates section, report only a constant that changes the same way in many functions of one feature. With a line range, `grep -n '^## '` shows its sections.
+  - A report leaves out jumps and order. It shows which checks, calls and values a function gained or lost, never which case leads to which result. The `strings:` line lists strings that the function uses, not strings that changed.
+  - Removed lines next to an added call, or the reverse, are usually code that moved into or out of a helper. Look at the helper before you call it a change.
+  - An added `<Class>::vf<N>` is a new override in that class, not a new class.
+  - Say what a change does only when the code itself shows it, and it ties to a named class, string or schema field. Look up the field at an offset like `[R+0x164]` with its class (Toolbox). When no field has that offset, leave it unnamed.
+  - A guessed pair is only a hint. It needs a second source.
+  - When the code only shows that something changed, put it in `LEADS` for the area that reports the feature. Also collect the trusted ones that belong to a named hero, ability, item, unit, mode or system in one draft line per DLL: "Code also changed for <English names>". Leave out code that only moved. Name at most ~20, the ones with the most changed functions first.
+  - Shifted offsets, allocation sizes, line numbers, build times, container growth code and handle lookups are noise.
+  - Never put addresses, slots, instructions or decompiled code in a draft line. Describe the behaviour in the game's terms.
 
 ## Toolbox
 
@@ -79,7 +91,7 @@ D=$(mktemp); diff <(git show <prev>:F | FL) <(git show <sha>:F | FL) | grep '^[<
 # values newly set in F: those with a schema line existed (its "// = N" is the old value); the rest are new names
 K=$(mktemp); comm -13 <(grep '^<' $D | sed -E 's/^< //; s/ = .*//' | sort -u) <(grep '^>' $D | sed -E 's/^> //; s/ = .*//' | sort -u) | sed -E 's/.*\.//' | sort -u > $K
 git grep -h -w -F -f $K <prev> -- 'DumpSource2/schemas/*' | grep -E '^\s*[A-Za-z_][A-Za-z0-9_:<>, ]* [A-Za-z_][A-Za-z0-9_]*(\[[0-9]+\])?;' | sed -E 's/^\s+//' | sort -u
-while read n; do git grep -a -q -w -F -e "$n" <prev> || echo "$n"; done < $K
+git grep -a -w -F -o -h -f $K <prev> | sort -u | comm -23 $K -
 
 # bulk "new" check for many names, listed in the temp file $L (one git grep per name, or -f with hundreds, is far too slow)
 P=$(mktemp); git ls-tree -r --name-only <prev> | grep -E '_strings\.txt$|^DumpSource2/|_english\.txt$' | sed 's|^|<prev>:|' | git cat-file --batch | tr -c 'A-Za-z0-9_' '\n' | sort -u > $P
@@ -91,13 +103,18 @@ git grep -a -w -F -o -h -f $N <prev> | sort -u
 # other-games check for many names: build each other repo's identifier set once
 O=$(mktemp); git -C <repo> ls-tree -r --name-only HEAD | grep -E '_strings\.txt$|^DumpSource2/|^Protobufs/|\.fgd$' | sed 's|^|HEAD:|' | git -C <repo> cat-file --batch | tr -c 'A-Za-z0-9_' '\n' | sort -u > $O
 sort -u $L | comm -12 - $O   # names that repo already has
+
+# blocks of a code diff report R that hold any name in the temp file $L
+awk 'NR == FNR { names[$0]; next } { for (n in names) if (index($0, n)) { print $0 "\n"; next } }' $L RS= R
+
+# fields of a class with their offsets in this build, in decimal ("-" lines have the offsets of the previous build, and in "::vf<N>@<M>" functions M is already subtracted)
+jq -r '.classes[] | select(.name == "<class>") | "\(.module) parents: \([.parents[]?.name])", (.fields[]? | "\(.offset) \(.name)")' DumpSource2/schemas.json
 ```
 
 Strings files are partly binary:
-- Search them with `git grep -a`.
-- Remove leading junk bytes before a set diff (`sed -E 's/^[^A-Za-z_#]+//'`). Junk bytes can be letters too. So a name that is removed and added again with a different stray prefix did not change.
-- Strings dumps are sorted, so they lose context. The unsorted `dump` output keeps the order of sections. Dump the downloaded binary of this build once to a temp file (`<tools>/DumpStrings dump <binary> > $T`). Then look up the neighbours of all its names with one `grep -n -C8 -F -f $L $T`. They often show its feature. The binary is ignored by git and listed in `files.json`. Do not open the partial VPKs.
-- Use `dump` to check a finding, not to find one. The binaries of the previous build are not there.
+- Search them with `git grep -a`. A name that is removed and added again with a different stray prefix did not change.
+- Strings dumps are sorted, so they lose context. Dump the binary that has the names once to a temp file, in section order (`<tools>/DumpStrings dump <binary> > $T`). Then look up the neighbours of all its names with one `grep -n -C8 -F -f $L $T`. They often show its feature. Binaries of this build are in the working tree, ignored by git and listed in `files.json`. For removed names, use the DLL in `<old>`. Do not open the partial VPKs.
+- Use `dump` only to look up names. The git diff of the strings dumps already has every change.
 
 ## Repo notes
 

@@ -223,6 +223,16 @@ jobs:
           env:
                 GH_TOKEN: ${{ secrets.DISPATCH_TOKEN_SOURCE2WIKI }}
 
+        - name: Diff game code
+          if: ${{ env.SUMMARIZE == 'true' && steps.set-status.outputs.sha && steps.before.outputs.sha != steps.set-status.outputs.sha }}
+          continue-on-error: true
+          working-directory: ${{ github.workspace }}/tracked_game
+          shell: bash
+          run: |
+            bash ../tools/diff_code.sh "${{ steps.before.outputs.sha }}" "${{ steps.set-status.outputs.sha }}" "$RUNNER_TEMP/code_diff" "${{ inputs.appid }}" --username "${{ secrets.STEAM_USERNAME }}" --password "${{ secrets.STEAM_PASSWORD }}" --branch "${{ inputs.branch }}"
+          env:
+            SUMMARIZE: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+
         - name: Summarize commit
           id: summary
           if: ${{ (env.ANTHROPIC_FEDERATION_RULE_ID != '' || env.CLAUDE_CODE_OAUTH_TOKEN != '') && steps.set-status.outputs.sha && steps.before.outputs.sha != steps.set-status.outputs.sha }}

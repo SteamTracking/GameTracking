@@ -10,7 +10,7 @@ A fix-up task lists lines to correct in a comment that is already written. Corre
 2. **Write** the comment in the Output format. The draft lines are its content. The evidence lines under them are not.
    - Group them by feature.
    - Merge lines about the same change. A line that only names what implements another line's change merges into that line and adds no words to it.
-   - Join findings across areas, for example a string that explains a data change, or a convar behind a UI change. The `LEADS` of the notes name such joins.
+   - Join findings across areas, for example a string that explains a data change, or a convar behind a UI change. The `LEADS` of the notes name such joins. A lead that joins nothing stays out. "Code also changed for" lines become one line under `### Other changes`, without the names that another line already explains.
 3. **Coverage.** Every draft line goes into the comment, merged or as its own bullet, unless a rule makes it noise.
    - Write `<notes>/coverage.md`, with one row per draft line of every notes file: the line, and its line number in the comment, or the rule under "Rules for findings" or "Output" that makes it noise, quoted.
    - Add the lines that you missed.
