@@ -68,6 +68,9 @@ Your reply is only the STATUS block and the notes path.
   - Removed lines next to an added call, or the reverse, are usually code that moved into or out of a helper. Look at the helper before you call it a change.
   - An added `<Class>::vf<N>` is a new override in that class, not a new class.
   - Say what a change does only when the code itself shows it, and it ties to a named class, string or schema field. Look up the field at an offset like `[R+0x164]` with its class (Toolbox). When no field has that offset, leave it unnamed.
+  - An offset can also belong to an object that the function gets or looks up. When the function's class does not fit, try the classes that its purpose suggests.
+  - Turn numbers into names: a constant or a tested bit (`test R,<mask>`, `bt R,<n>`, `shr R,<n>` with `test R,0x1`) is often a value of the enum that the field uses. Look it up in the schemas.
+  - A check that a named item, ability, unit or system gained or lost is a behaviour change. Once its field and value have names, report it, also when game data already shows another change to the same thing.
   - A guessed pair is only a hint. It needs a second source.
   - When the code only shows that something changed, put it in `LEADS` for the area that reports the feature. Also collect the trusted ones that belong to a named hero, ability, item, unit, mode or system in one draft line per DLL: "Code also changed for <English names>". Leave out code that only moved. Name at most ~20, the ones with the most changed functions first.
   - Shifted offsets, allocation sizes, line numbers, build times, container growth code and handle lookups are noise.

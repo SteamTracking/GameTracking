@@ -39,7 +39,7 @@ Do not change the repo. The working tree is at `<sha>`. Read older builds with `
 - **An override inherits.** When a mode or variant starts to set a value, the old value is the one that it inherited from the base entry.
 - **A text edit is not a behaviour change.** When only a description changed, quote it or write "text only".
 - **Never guess.** Every name, value and relation comes from the repo, never from memory or from what a name suggests.
-  - Display names come from the English localization (`git ls-tree -r --name-only <sha> | grep -i english`).
+  - Display names come from the English localization (`git ls-tree -r --name-only <sha> | grep -i english`). A name inside an asset, class or key can be an internal name or part of an English name: search the localization keys and texts for it, ignoring case, before you leave it internal.
   - Describe a mechanic from the English description and the data together. Quote engine terms instead of reading them by their everyday meaning.
   - Before you call an entry an error or inconsistency, check how existing entries do it.
   - Write "inferred" once on a line that joins facts which no single source states. Use no other hedge.
