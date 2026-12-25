@@ -29,6 +29,19 @@ result() {
 	jq -nr 'last(inputs | select(.type == "result" and (.result // "") != "")) | .result // empty' "$RUNNER_TEMP/commit_summary_transcript_$1.jsonl"
 }
 
+# Markdown with the total cost and the tokens of each model, from the last result as its totals cover the whole run
+usage() {
+	jq -nr '
+		last(inputs | select(.type == "result" and (.modelUsage // {}) != {})) // empty
+		| "",
+			"Cost: $\(.total_cost_usd * 100 | round / 100)",
+			"",
+			"| Model | Input | Cache write | Cache read | Output |",
+			"| --- | ---: | ---: | ---: | ---: |",
+			(.modelUsage | to_entries[] | "| \(.key) | \(.value.inputTokens) | \(.value.cacheCreationInputTokens) | \(.value.cacheReadInputTokens) | \(.value.outputTokens) |")
+	' "$RUNNER_TEMP/commit_summary_transcript_$1.jsonl"
+}
+
 # Failed runs still report subtype "success", only is_error tells them apart
 succeeded() {
 	jq -e 'select(.type == "result" and .is_error == false)' "$RUNNER_TEMP/commit_summary_transcript_$1.jsonl" > /dev/null
@@ -90,4 +103,5 @@ echo "Authenticated with: $used" >> "$GITHUB_STEP_SUMMARY"
 stop_token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 echo "::stop-commands::$stop_token"
 result "$used" | tee -a "$GITHUB_STEP_SUMMARY"
+usage "$used" >> "$GITHUB_STEP_SUMMARY"
 echo "::$stop_token::"
